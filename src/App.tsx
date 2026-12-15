@@ -20,6 +20,7 @@ import { InstallGuide } from './components/Install';
 import { ImageDialog } from './components/ImageDialog';
 import { AboutDialog, WhatsNewHost } from './components/ReleaseNotes';
 import { useUpdate } from './lib/updates';
+import { modKey } from './lib/platform';
 
 export default function Root() {
   const status = useAuth((s) => s.status);
@@ -89,7 +90,12 @@ function App() {
   const firstRun = notebookCount === 0;
 
   return (
-    <div className={`app pane-${ui.pane} view-${ui.view} ${ui.focus && ui.pageId ? 'focus' : ''}`}>
+    <div className={`app pane-${ui.pane} view-${ui.view} ${ui.focus ? 'focus' : ''}`}>
+      {/* With no note open there's no title bar, so focus mode needs its own way back. */}
+      {ui.focus && !ui.pageId && (
+        <button className="icon-btn focus-btn on focus-show" title={`Show sidebar (${modKey}\\)`} aria-label="Show sidebar"
+          onClick={() => ui.set({ focus: false })}><Icon name="sidebar" /></button>
+      )}
       <Sidebar />
       {firstRun ? (
         <Welcome syncing={syncState === 'syncing'} />

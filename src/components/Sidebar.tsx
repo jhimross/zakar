@@ -22,6 +22,8 @@ export function Sidebar() {
         <button className="icon-btn ml-auto" title={`Theme: ${ui.theme}`} onClick={() => ui.set({ theme: themeNext[ui.theme] })}>
           <Icon name={themeIcon} />
         </button>
+        <button className="icon-btn focus-btn" title={`Hide sidebar (${modKey}\\)`} aria-label="Hide sidebar"
+          onClick={() => ui.set({ focus: true })}><Icon name="sidebar" /></button>
       </div>
       <button className="search" onClick={() => ui.set({ paletteOpen: true })}>
         <Icon name="search" />Search<kbd className="kbd-hint">{modKey}K</kbd>
