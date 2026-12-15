@@ -5,9 +5,10 @@ import { confirmDialog, useUI } from '../store';
 import { Icon } from './Icon';
 import { Modal, toast, useMenu } from './Overlays';
 import { relTime } from '../lib/text';
-import { exportAll } from '../import/exporter';
 
 /** Name + menu in the sidebar footer. */
+const exportAll = () => import('../import/exporter').then((m) => m.exportAll());
+
 export function AccountButton() {
   const user = useAuth((s) => s.user);
   const set = useUI((s) => s.set);

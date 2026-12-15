@@ -53,9 +53,17 @@ async function enter(user: AuthUser) {
   useAuth.setState({ status: 'ready', user, expired: false });
 }
 
-/** Called once at startup. */
+/** Called once at startup (and by "Try again" on the sign-in screen). */
 export async function initAuth() {
   useAuth.setState({ initError: null });
+  // Signed in on this device before: open the local notes right away instead of waiting for the server,
+  // then check the session in the background (a 401 shows "Sign in again", as it does when sync gets one).
+  const cached = cachedUser();
+  if (cached && useAuth.getState().status === 'loading') {
+    await enter(cached);
+    void verifySession(cached);
+    return;
+  }
   try {
     const me = await api<{ user?: AuthUser; needsSetup?: boolean }>('/api/auth/me');
     if (me.needsSetup) { useAuth.setState({ status: 'setup' }); return; }
@@ -71,6 +79,21 @@ export async function initAuth() {
     if (cached && !navigator.onLine) { await enter(cached); useAuth.setState({ offlineNotice: true }); return; }
     const message = !navigator.onLine ? "You're offline." : err instanceof Error ? err.message : String(err);
     useAuth.setState({ status: 'login', offlineNotice: !navigator.onLine, initError: message });
+  }
+}
+
+async function verifySession(cached: AuthUser) {
+  try {
+    const me = await api<{ user?: AuthUser; needsSetup?: boolean }>('/api/auth/me');
+    if (me.needsSetup) { useAuth.setState({ status: 'setup' }); return; }
+    if (!me.user) return;
+    cacheUser(me.user);
+    // The session belongs to someone else (e.g. they signed in from another tab): reopen as them.
+    if (me.user.id !== cached.id) { location.reload(); return; }
+    useAuth.setState({ user: me.user }); // picks up a changed name or admin rights
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) sessionExpired();
+    // Offline or server unreachable: keep working with the local notes; sync retries later.
   }
 }
 

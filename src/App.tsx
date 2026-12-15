@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, requestPersistentStorage } from './data/db';
 import { startSync, useSync } from './data/sync';
@@ -6,11 +6,9 @@ import { consolidateSections, createNotebook } from './data/actions';
 import { ask, useUI } from './store';
 import { Sidebar } from './components/Sidebar';
 import { PageList } from './components/PageList';
-import { EditorPane } from './components/Editor';
-import { CommandPalette } from './components/CommandPalette';
+import { EditorPane, preloadEditor } from './components/EditorPane';
 import { MoveDialog } from './components/MoveDialog';
 import { DialogHost, Toast } from './components/Overlays';
-import { ImportDialog } from './import/ImportDialog';
 import { Icon } from './components/Icon';
 import { BrandMark } from './components/Brand';
 import { initAuth, useAuth } from './data/auth';
@@ -20,6 +18,10 @@ import { InstallGuide } from './components/Install';
 import { ImageDialog } from './components/ImageDialog';
 import { AboutDialog, WhatsNewHost } from './components/ReleaseNotes';
 import { useUpdate } from './lib/updates';
+
+// Loaded when first opened: search (MiniSearch) and import (JSZip) aren't needed to start the app.
+const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const ImportDialog = lazy(() => import('./import/ImportDialog').then((m) => ({ default: m.ImportDialog })));
 
 export default function Root() {
   const status = useAuth((s) => s.status);
@@ -61,7 +63,7 @@ function App() {
   // Sections are no longer shown: fold any extra ones (older data, other devices) into their notebook.
   useEffect(() => { if (sectionCount !== undefined && syncState !== 'syncing') void consolidateSections(); }, [sectionCount, lastSynced, syncState]);
 
-  useEffect(() => { startSync(); void requestPersistentStorage(); }, []);
+  useEffect(() => { startSync(); void requestPersistentStorage(); preloadEditor(); }, []);
 
   // Shortcuts
   useEffect(() => {
@@ -99,8 +101,10 @@ function App() {
           <EditorPane />
         </>
       )}
-      {ui.paletteOpen && <CommandPalette />}
-      {ui.importOpen && <ImportDialog />}
+      <Suspense fallback={null}>
+        {ui.paletteOpen && <CommandPalette />}
+        {ui.importOpen && <ImportDialog />}
+      </Suspense>
       {ui.moveOpen && <MoveDialog />}
       {ui.usersOpen && <UsersDialog />}
       {ui.passwordOpen && <PasswordDialog />}

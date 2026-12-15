@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEditor, EditorContent } from '@tiptap/react';
+import type { Editor } from '@tiptap/core';
+import type { Node as PMNode } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
@@ -19,30 +21,9 @@ import { SlashCommand, SlashMenu } from './SlashMenu';
 import { OfflineBanner, SyncBadge } from './SyncBadge';
 import { formatDate, relTime, wordCount } from '../lib/text';
 import { exportPage, exportPagePdf, exportPageText } from '../import/exporter';
-import { BrandMark } from './Brand';
 import { Toolbar } from './Toolbar';
 import { modKey } from '../lib/platform';
 import { TableBar, inTableCell, tableExtensions } from './Tables';
-
-export function EditorPane() {
-  const pageId = useUI((s) => s.pageId);
-  const set = useUI((s) => s.set);
-  const page = useLiveQuery(() => (pageId ? db.pages.get(pageId) : undefined), [pageId]);
-
-  if (!pageId || !page || page.purged) {
-    return (
-      <main className="ed">
-        <OfflineBanner />
-        <div className="empty">
-          <BrandMark size={44} className="empty-brand" />
-          <p>Select a page<span className="kbd-hint">, or press <kbd>{modKey}K</kbd> to search</span>.</p>
-          <button className="mobile-only btn" onClick={() => set({ pane: 'list' })}>Back to pages</button>
-        </div>
-      </main>
-    );
-  }
-  return <PageEditor key={page.id} page={page} />;
-}
 
 function useDebounced<T extends unknown[]>(fn: (...a: T) => void, ms: number) {
   const t = useRef<ReturnType<typeof setTimeout>>();
@@ -55,7 +36,7 @@ function useDebounced<T extends unknown[]>(fn: (...a: T) => void, ms: number) {
   return { call, flush };
 }
 
-function PageEditor({ page }: { page: Page }) {
+export default function PageEditor({ page }: { page: Page }) {
   const ui = useUI();
   const section = useLiveQuery(() => db.sections.get(page.section_id), [page.section_id]);
   const notebook = useLiveQuery(() => (section ? db.notebooks.get(section.notebook_id) : undefined), [section?.notebook_id]);
@@ -69,7 +50,17 @@ function PageEditor({ page }: { page: Page }) {
   const [menu, openMenu] = useMenu();
   const readOnly = !!page.deleted_at;
 
-  const saveContent = useDebounced((md: string) => {
+  // Typing only keeps a reference to the latest document. Turning it into Markdown (the whole note) happens once
+  // the user pauses, not on every keystroke.
+  const editorRef = useRef<Editor | null>(null);
+  const pendingDoc = useRef<PMNode | null>(null);
+  const saveContent = useDebounced(() => {
+    const doc = pendingDoc.current;
+    const ed = editorRef.current;
+    if (!doc || !ed) return;
+    pendingDoc.current = null;
+    const md = (ed.storage as { markdown: { serializer: { serialize: (d: PMNode) => string } } }).markdown.serializer.serialize(doc);
+    setWords(wordCount(md));
     if (md === lastSaved.current) return; // nothing changed (e.g. typed then undid), so don't mark it edited
     lastSaved.current = md;
     void updatePage(page.id, { content: md });
@@ -110,12 +101,15 @@ function PageEditor({ page }: { page: Page }) {
         return true;
       },
     },
+    // The toolbar and table bar follow the selection with useEditorState, so this component doesn't
+    // need to re-render on every keystroke and cursor move.
+    shouldRerenderOnTransaction: false,
     onUpdate: ({ editor }) => {
-      const md = (editor.storage as { markdown: { getMarkdown: () => string } }).markdown.getMarkdown();
-      setWords(wordCount(md));
-      saveContent.call(md);
+      pendingDoc.current = editor.state.doc;
+      saveContent.call();
     },
   });
+  editorRef.current = editor;
 
   // Save immediately when the app is about to update or close.
   useEffect(() => {
@@ -127,7 +121,7 @@ function PageEditor({ page }: { page: Page }) {
   // Apply changes that arrive from sync (another device) when we're not typing.
   useEffect(() => {
     if (!editor || page.content === lastSaved.current) return;
-    if (editor.isFocused) return;
+    if (editor.isFocused || pendingDoc.current) return;
     lastSaved.current = page.content;
     editor.commands.setContent(page.content, false);
     setWords(wordCount(page.content));
