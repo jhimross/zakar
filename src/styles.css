@@ -1,6 +1,6 @@
 :root {
   --bg: #FBFBFA; --side: #F4F4F2; --panel: #FBFBFA; --line: #E9E8E4;
-  --ink: #1F1F1D; --ink2: #5F5E5A; --ink3: #9A9893; --hover: #ECEBE7;
+  --ink: #1F1F1D; --ink2: #5F5E5A; --ink3: #6F6D68; /* ink3 ≥ 4.5:1 on bg and sidebar */ --hover: #ECEBE7;
   --sel: #FFFFFF; --accent: #2F6FEB; --chip: #F0EFEB; --check: #1F1F1D;
   --danger: #D93636; --warn-bg: #FFF6E5; --warn-ink: #8A5A00; --ok: #22A06B;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 0 0 1px rgba(0,0,0,.04);
@@ -12,7 +12,7 @@
 }
 .dark {
   --bg: #191918; --side: #151514; --panel: #191918; --line: #2A2A28;
-  --ink: #EDEDEA; --ink2: #A9A8A3; --ink3: #6E6D69; --hover: #242422;
+  --ink: #EDEDEA; --ink2: #A9A8A3; --ink3: #8A8984; --hover: #242422;
   --sel: #242422; --accent: #6C9BFF; --chip: #262624; --check: #EDEDEA;
   --warn-bg: #3A2E14; --warn-ink: #F5C76B;
   --brand: #D9A43A; --brand-ink: #1F1F1D;
@@ -60,7 +60,8 @@ code { font-family: var(--mono); font-size: .92em; }
 /* Sync status and account stay in view however many notebooks there are. */
 .foot { margin-top: auto; padding-top: 10px; padding-bottom: 8px; position: sticky; bottom: 0; z-index: 1; background: var(--side); }
 .hover-only { opacity: 0; }
-.nb:hover .hover-only, .pg:hover .hover-only, .hover-only:focus-visible { opacity: 1; }
+.nb:hover .hover-only, .pg:hover .hover-only, .hover-only:focus-visible,
+.nb:focus-within .hover-only, .pg:focus-within .hover-only { opacity: 1; }
 
 .icon-btn { width: 28px; height: 28px; border-radius: 6px; display: inline-grid; place-items: center; color: var(--ink2); flex: none; }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
@@ -492,3 +493,16 @@ input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 8px; bo
 
 /* Keyboard shortcut hints mean nothing on touch-only devices */
 @media (hover: none) and (pointer: coarse) { .kbd-hint { display: none; } }
+
+/* ---------- Accessibility ---------- */
+.modal:focus { outline: none; }
+/* Touch screens (phones and tablets) have no hover: keep row menus and Add tag visible. Last, so it wins. */
+@media (hover: none) { .hover-only, .tag.add { opacity: 1; } }
+/* Phones: touch targets of at least ~40px (the icons stay the same size). */
+@media (max-width: 860px) {
+  .bar .icon-btn { width: 40px; height: 40px; }
+  .sync-badge.compact { width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .mobile-back.inline { min-height: 40px; }
+  .tag button { padding: 8px; margin: -8px -8px -8px -4px; }
+  .tag.add { min-height: 32px; }
+}

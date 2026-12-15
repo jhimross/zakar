@@ -51,7 +51,7 @@ export function NotebookTree() {
 
   const groupMenu = (g: NotebookGroup): MenuItem[] => [
     { label: 'New notebook in group', icon: 'plus', onClick: () => newNotebook(g.id) },
-    { label: 'Rename group', icon: 'edit', onClick: async () => { const v = await ask('Rename group', g.name); if (v) await updateGroup(g.id, { name: v.trim() }); } },
+    { label: 'Rename group', icon: 'edit', onClick: async () => { const v = await ask('Rename group', g.name); if (v?.trim()) await updateGroup(g.id, { name: v.trim() }); } },
     { colors: (c: string) => void updateGroup(g.id, { color: c }) },
     { divider: true },
     { label: 'Ungroup (keeps notebooks)', icon: 'x', onClick: async () => {
@@ -62,7 +62,7 @@ export function NotebookTree() {
   const nbMenu = (nb: Notebook): MenuItem[] => {
     const current = groupOf(nb);
     return [
-      { label: 'Rename', icon: 'edit', onClick: async () => { const v = await ask('Rename notebook', nb.name); if (v) await updateNotebook(nb.id, { name: v.trim() }); } },
+      { label: 'Rename', icon: 'edit', onClick: async () => { const v = await ask('Rename notebook', nb.name); if (v?.trim()) await updateNotebook(nb.id, { name: v.trim() }); } },
       { colors: (c: string) => void updateNotebook(nb.id, { color: c }) },
       ...(groups.length || current ? [{ divider: true } as MenuItem] : []),
       ...groups.filter((g) => g.id !== current).map((g) => ({
@@ -131,7 +131,7 @@ export function NotebookTree() {
       onClick={() => openNb(nb.id)}
       onContextMenu={(e) => openMenu(e, nbMenu(nb))}
       role="button" tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter') openNb(nb.id); }}>
+      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openNb(nb.id); } }}>
       <span className="dot" style={{ background: nb.color || '#999' }} />
       <span className="truncate">{nb.name}</span>
       <button className="icon-btn tiny hover-only ml-auto" aria-label="Notebook options" onClick={(e) => openMenu(e, nbMenu(nb))}><Icon name="more" size={13} /></button>
@@ -163,7 +163,7 @@ export function NotebookTree() {
                 onClick={() => ui.toggleCollapsed(`g:${g.id}`)}
                 onContextMenu={(e) => openMenu(e, groupMenu(g))}
                 role="button" tabIndex={0} aria-expanded={!collapsed}
-                onKeyDown={(e) => { if (e.key === 'Enter') ui.toggleCollapsed(`g:${g.id}`); }}>
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ui.toggleCollapsed(`g:${g.id}`); } }}>
                 <span className={`caret ${collapsed ? 'closed' : ''}`}><Icon name="chevron" size={12} /></span>
                 <Icon name="folder" size={14} className="folder-icon" />
                 <span className="truncate">{g.name}</span>

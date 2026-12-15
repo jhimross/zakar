@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import {
@@ -15,6 +15,12 @@ export function PageList() {
   const view = useUI((s) => s.view);
   if (view === 'section') return <SectionView />;
   return <FlatView />;
+}
+
+/** Enter or Space on a focused row opens it (keys pressed on buttons inside the row are left alone). */
+function onRowKey(e: KeyboardEvent, open: () => void) {
+  if (e.target !== e.currentTarget) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
 }
 
 function MobileBack({ label }: { label: string }) {
@@ -129,7 +135,9 @@ function SectionView() {
             onDragLeave={() => setDrop((d) => (d?.id === p.id ? null : d))}
             onDrop={(e) => onDrop(e, p)}
             onClick={() => ui.openPage(p.id, { notebookId: notebook.id, sectionId: p.section_id })}
-            onContextMenu={(e) => openMenu(e, pageMenu(p))}>
+            onContextMenu={(e) => openMenu(e, pageMenu(p))}
+            role="button" tabIndex={0} aria-current={p.id === ui.pageId ? 'page' : undefined}
+            onKeyDown={(e) => onRowKey(e, () => ui.openPage(p.id, { notebookId: notebook.id, sectionId: p.section_id }))}>
             <div className="t">
               {hasKids ? (
                 <button className={`caret ${ui.collapsed[p.id] ? 'closed' : ''}`} aria-label="Toggle subpages"
@@ -191,7 +199,9 @@ function FlatView() {
       <div className="pages">
         {pages.map((p) => (
           <div key={p.id} className={`pg ${p.id === ui.pageId ? 'on' : ''}`}
-            onClick={() => { const s = secMap.get(p.section_id); ui.openPage(p.id, { notebookId: s?.notebook_id, sectionId: p.section_id }); }}>
+            onClick={() => { const s = secMap.get(p.section_id); ui.openPage(p.id, { notebookId: s?.notebook_id, sectionId: p.section_id }); }}
+            role="button" tabIndex={0} aria-current={p.id === ui.pageId ? 'page' : undefined}
+            onKeyDown={(e) => onRowKey(e, () => { const s = secMap.get(p.section_id); ui.openPage(p.id, { notebookId: s?.notebook_id, sectionId: p.section_id }); })}>
             <div className="t"><span className="truncate">{p.title || 'Untitled'}</span></div>
             <div className="s">{crumb(p)} · {relTime(ui.view === 'trash' ? p.deleted_at! : p.updated_at)}</div>
             {ui.view === 'trash' && (
