@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react';
+import { hasFiles } from './import/drop';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, requestPersistentStorage } from './data/db';
 import { startSync, useSync } from './data/sync';
@@ -54,8 +55,23 @@ function useTheme(theme: string) {
   }, [theme]);
 }
 
+/** A file dropped outside a drop target would make the browser open it and leave the app. */
+function useFileDropGuard() {
+  useEffect(() => {
+    const guard = (e: DragEvent) => {
+      if (e.defaultPrevented || !hasFiles(e.dataTransfer)) return;
+      e.preventDefault();
+      if (e.type === 'dragover' && e.dataTransfer) e.dataTransfer.dropEffect = 'none';
+    };
+    window.addEventListener('dragover', guard);
+    window.addEventListener('drop', guard);
+    return () => { window.removeEventListener('dragover', guard); window.removeEventListener('drop', guard); };
+  }, []);
+}
+
 function App() {
   const ui = useUI();
+  useFileDropGuard();
   const syncState = useSync((s) => s.state);
   const notebookCount = useLiveQuery(async () => (await db.notebooks.toArray()).filter((n) => !n.deleted_at).length, []);
   const sectionCount = useLiveQuery(async () => (await db.sections.toArray()).filter((s) => !s.deleted_at).length, []);

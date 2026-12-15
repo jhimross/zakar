@@ -10,6 +10,8 @@ import { confirmDialog, useUI } from '../store';
 import { Icon } from './Icon';
 import { useMenu, toast } from './Overlays';
 import { relTime, snippet } from '../lib/text';
+import { hasFiles } from '../import/drop';
+import { dropMarkdown } from './dropImport';
 
 export function PageList() {
   const view = useUI((s) => s.view);
@@ -53,6 +55,7 @@ function SectionView() {
   const [menu, openMenu] = useMenu();
   const [drag, setDrag] = useState<{ id: string } | null>(null);
   const [drop, setDrop] = useState<{ id: string; pos: 'before' | 'after' | 'inside' } | null>(null);
+  const [fileOver, setFileOver] = useState(false); // .md files dragged in from the desktop
 
   if (!notebook || notebook.deleted_at) {
     return <section className="list"><MobileBack label="Notebooks" /><div className="empty-small">Select or create a notebook.</div></section>;
@@ -127,7 +130,17 @@ function SectionView() {
   const crumbs = [group && !group.deleted_at ? group.name : null, notebook.name].filter(Boolean) as string[];
 
   return (
-    <section className="list">
+    <section className={`list ${fileOver ? 'file-over' : ''}`}
+      onDragOver={(e) => {
+        if (drag || !hasFiles(e.dataTransfer)) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setFileOver(true);
+      }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileOver(false); }}
+      onDrop={(e) => {
+        if (drag || !hasFiles(e.dataTransfer)) return;
+        e.preventDefault(); setFileOver(false);
+        dropMarkdown(notebook.id, notebook.name, e.dataTransfer);
+      }}>
       <MobileBack label="Notebooks" />
       <h2 className="mobile-title">{notebook.name}</h2>
       <div className="lh list-head">

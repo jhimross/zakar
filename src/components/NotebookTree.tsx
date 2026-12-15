@@ -9,6 +9,8 @@ import type { Notebook, NotebookGroup } from '../../shared/schema';
 import { ask, confirmDialog, useUI } from '../store';
 import { Icon } from './Icon';
 import { useMenu, toast, type MenuItem } from './Overlays';
+import { hasFiles } from '../import/drop';
+import { dropMarkdown } from './dropImport';
 
 type Kind = 'group' | 'notebook';
 type Drop = { id: string; pos: 'before' | 'after' | 'inside' } | { id: '__end__'; pos: 'end' };
@@ -18,6 +20,7 @@ export function NotebookTree() {
   const [menu, openMenu] = useMenu();
   const [drag, setDrag] = useState<{ kind: Kind; id: string } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
+  const [fileOver, setFileOver] = useState<string | null>(null); // notebook under a file dragged in from the desktop
 
   const groups = useLiveQuery(async () => (await db.notebook_groups.toArray()).filter((g) => !g.deleted_at).sort(bySort), []) || [];
   const notebooks = useLiveQuery(async () => (await db.notebooks.toArray()).filter((n) => !n.deleted_at).sort(bySort), []) || [];
@@ -119,15 +122,37 @@ export function NotebookTree() {
     finish();
   };
   const finish = () => { setDrag(null); setDrop(null); };
+
+  // Markdown files dragged in from the desktop become pages of the notebook they're dropped on.
+  const fileDragOver = (e: DragEvent, nb: Notebook) => {
+    if (drag || !hasFiles(e.dataTransfer)) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'copy';
+    if (fileOver !== nb.id) setFileOver(nb.id);
+    return true;
+  };
+  const fileDragLeave = (e: DragEvent, nb: Notebook) => {
+    if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setFileOver((id) => (id === nb.id ? null : id));
+  };
+  const fileDrop = (e: DragEvent, nb: Notebook) => {
+    if (drag || !hasFiles(e.dataTransfer)) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    setFileOver(null);
+    dropMarkdown(nb.id, nb.name, e.dataTransfer);
+    return true;
+  };
   const dropCls = (id: string) => (drop && drop.id === id ? `drop-${drop.pos}` : '');
 
   const notebookRow = (nb: Notebook, nested: boolean) => (
     <div key={nb.id}
-      className={`nb ${nested ? 'nested' : ''} ${ui.view === 'section' && ui.notebookId === nb.id ? 'on' : ''} ${dropCls(nb.id)} ${drag?.id === nb.id ? 'dragging' : ''}`}
+      className={`nb ${nested ? 'nested' : ''} ${ui.view === 'section' && ui.notebookId === nb.id ? 'on' : ''} ${dropCls(nb.id)} ${drag?.id === nb.id ? 'dragging' : ''} ${fileOver === nb.id ? 'file-over' : ''}`}
       draggable
       onDragStart={(e) => start(e, 'notebook', nb.id)}
-      onDragOver={(e) => over(e, { kind: 'notebook', id: nb.id, nested })}
-      onDrop={(e) => dropOn(e, { kind: 'notebook', id: nb.id, groupId: groupOf(nb) })}
+      onDragOver={(e) => fileDragOver(e, nb) || over(e, { kind: 'notebook', id: nb.id, nested })}
+      onDragLeave={(e) => fileDragLeave(e, nb)}
+      onDrop={(e) => fileDrop(e, nb) || dropOn(e, { kind: 'notebook', id: nb.id, groupId: groupOf(nb) })}
       onClick={() => openNb(nb.id)}
       onContextMenu={(e) => openMenu(e, nbMenu(nb))}
       role="button" tabIndex={0}
