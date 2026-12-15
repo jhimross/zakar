@@ -5,6 +5,7 @@
 // A normalizer fixes anything else (e.g. a table pasted from a web page) as soon as it
 // appears, so a table is never lost when the note is saved.
 import { Extension, type Editor } from '@tiptap/core';
+import { useEditorState } from '@tiptap/react';
 import Table from '@tiptap/extension-table';
 import TableRow from '@tiptap/extension-table-row';
 import TableHeader from '@tiptap/extension-table-header';
@@ -200,9 +201,15 @@ export function insertTable(editor: Editor) {
 // ---------- The bar shown while the cursor is in a table ----------
 
 export function TableBar({ editor }: { editor: Editor | null }) {
-  if (!editor || !editor.isEditable || !editor.isActive('table')) return null;
+  const st = useEditorState({
+    editor,
+    selector: ({ editor: e }) => (e && e.isEditable && e.isActive('table')
+      ? { inHeader: e.isActive('tableHeader'), canDeleteRow: e.can().deleteRow(), canDeleteColumn: e.can().deleteColumn() }
+      : null),
+  });
+  if (!editor || !st) return null;
   const chain = () => editor.chain().focus();
-  const inHeader = editor.isActive('tableHeader');
+  const { inHeader } = st;
   const Btn = ({ icon, label, onClick, disabled, danger }: { icon: string; label: string; onClick: () => void; disabled?: boolean; danger?: boolean }) => (
     <button type="button" className={`tb-btn ${danger ? 'danger' : ''}`} title={label} aria-label={label} disabled={disabled}
       onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
@@ -218,8 +225,8 @@ export function TableBar({ editor }: { editor: Editor | null }) {
       <Btn icon="colLeft" label="Add column left" onClick={() => chain().addColumnBefore().run()} />
       <Btn icon="colRight" label="Add column right" onClick={() => chain().addColumnAfter().run()} />
       <span className="tb-sep" />
-      <Btn icon="rowDel" label="Delete row" disabled={!editor.can().deleteRow()} onClick={() => chain().deleteRow().run()} />
-      <Btn icon="colDel" label="Delete column" disabled={!editor.can().deleteColumn()} onClick={() => chain().deleteColumn().run()} />
+      <Btn icon="rowDel" label="Delete row" disabled={!st.canDeleteRow} onClick={() => chain().deleteRow().run()} />
+      <Btn icon="colDel" label="Delete column" disabled={!st.canDeleteColumn} onClick={() => chain().deleteColumn().run()} />
       <Btn icon="trash" label="Delete table" danger onClick={() => chain().deleteTable().run()} />
       <span className="tb-grow" />
       <span className="tb-hint">Tab or Enter: next cell</span>

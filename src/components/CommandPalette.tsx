@@ -7,10 +7,11 @@ import { useUI } from '../store';
 import { Icon } from './Icon';
 import { Modal } from './Overlays';
 import { plainText, snippet } from '../lib/text';
-import { exportAll } from '../import/exporter';
 import { installApp, useCanInstall } from '../lib/install';
 
 interface Result { kind: 'page' | 'action'; id: string; title: string; sub?: string; icon: string; run: () => void }
+
+const exportAll = () => import('../import/exporter').then((m) => m.exportAll());
 
 export function CommandPalette() {
   const ui = useUI();

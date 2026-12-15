@@ -2,7 +2,7 @@ import { useState, type DragEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import {
-  bySort, childrenOf, createPage, deletePage, depthOf, descendantsOf, emptyTrash, indentPage, MAX_DEPTH, movePage,
+  bySort, createPage, deletePage, depthOf, descendantsOf, emptyTrash, indentPage, MAX_DEPTH, movePage,
   outdentPage, primarySection, purgePage, restorePage, subtreeHeight, updatePage,
 } from '../data/actions';
 import type { Page } from '../../shared/schema';
@@ -20,6 +20,16 @@ export function PageList() {
 function MobileBack({ label }: { label: string }) {
   const set = useUI((s) => s.set);
   return <button className="mobile-back" onClick={() => set({ pane: 'nav' })}><Icon name="back" />{label}</button>;
+}
+
+/** Snippets are re-computed only when a page's text changes, not each time the list re-renders while typing. */
+const snippets = new Map<string, { content: string; text: string }>();
+function listSnippet(p: Page) {
+  const hit = snippets.get(p.id);
+  if (hit && hit.content === p.content) return hit.text;
+  const text = snippet(p.content, 70);
+  snippets.set(p.id, { content: p.content, text });
+  return text;
 }
 
 // ---------------- Notebook view: breadcrumbs + page tree ----------------
@@ -50,18 +60,26 @@ function SectionView() {
     ui.openPage(p.id, { notebookId: notebook.id, sectionId: sec.id });
   };
 
-  // Flatten the visible tree.
+  // Flatten the visible tree (children indexed once, so this stays linear in the number of pages).
+  const byId = new Set(pages.map((p) => p.id));
+  const kids = new Map<string | null, Page[]>();
+  for (const p of pages) {
+    const k = p.parent_id || null;
+    const list = kids.get(k);
+    if (list) list.push(p); else kids.set(k, [p]);
+  }
+  kids.forEach((list) => list.sort(bySort));
   const rows: { page: Page; depth: number; hasKids: boolean }[] = [];
   const walk = (parentId: string | null, depth: number) => {
-    for (const p of childrenOf(pages, parentId)) {
-      const hasKids = pages.some((c) => c.parent_id === p.id);
+    for (const p of kids.get(parentId) ?? []) {
+      const hasKids = kids.has(p.id);
       rows.push({ page: p, depth, hasKids });
       if (hasKids && !ui.collapsed[p.id]) walk(p.id, depth + 1);
     }
   };
   walk(null, 0);
   // Orphans (parent deleted/moved) appear at root.
-  pages.filter((p) => p.parent_id && !pages.some((x) => x.id === p.parent_id)).forEach((p) => rows.push({ page: p, depth: 0, hasKids: false }));
+  pages.filter((p) => p.parent_id && !byId.has(p.parent_id)).forEach((p) => rows.push({ page: p, depth: 0, hasKids: false }));
 
   // ---- Drag & drop ----
   const onDragOver = (e: DragEvent, target: Page) => {
@@ -139,7 +157,7 @@ function SectionView() {
               {p.favorite ? <Icon name="star" size={11} className="fav" /> : null}
               <button className="icon-btn tiny hover-only ml-auto" aria-label="Page options" onClick={(e) => openMenu(e, pageMenu(p))}><Icon name="more" size={13} /></button>
             </div>
-            <div className="s">{snippet(p.content, 70) || <span className="muted">No content</span>}</div>
+            <div className="s">{listSnippet(p) || <span className="muted">No content</span>}</div>
           </div>
         ))}
         {!rows.length && (
