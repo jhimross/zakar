@@ -194,6 +194,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 8px; bo
 .btn.primary.danger { background: var(--danger); color: #fff; }
 .btn.small { padding: 4px 9px; font-size: 12px; }
 .btn:disabled { opacity: .5; cursor: default; }
+@media (min-width: 861px) { .btn.mobile-only { display: none; } } /* .btn would otherwise override .mobile-only */
 .danger-text { color: var(--danger) !important; }
 .input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); outline: none; }
 .input:focus { border-color: var(--accent); }
@@ -390,6 +391,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 4px; height: 8px; bo
   .app.focus { grid-template-columns: minmax(0, 1fr) !important; }
   .app.focus > .side, .app.focus > .list { display: none; }
   .app.focus .doc { padding-top: 40px; }
+  .focus-show { position: fixed; top: 10px; left: 20px; z-index: 5; }
 }
 .focus-btn.on { color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, transparent); }
 @media (max-width: 860px) { .focus-btn { display: none !important; } }
