@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { parseNote, parseFrontMatter, toMarkdownFile, inlineTags } from './.build/import/parse.js';
-import { buildPlan } from './.build/import/plan.js';
+import { buildPlan, dropPages } from './.build/import/plan.js';
 
 // Front matter variants
 let fm = parseFrontMatter('---\ntitle: "Hello: world"\ntags: [a, "b c"]\ndate: 2024-05-01\n---\nBody');
@@ -57,3 +57,19 @@ const flat = buildPlan([{ path: 'a.md', text: '# A' }, { path: 'b.md', text: 'b'
 assert.equal(flat.notebooks[0].name, 'Inbox'); assert.equal(flat.notebooks[0].sections[0].pages.length, 2);
 console.log('✓ loose files go to chosen notebook');
 console.log('\nAll import tests passed');
+
+// Files dropped on a notebook
+{
+  const got = dropPages([
+    { path: 'Notes/b 10.md', text: '# Ten\nx', lastModified: 5 },
+    { path: 'photo.png', text: '' },
+    { path: '.obsidian/x.md', text: 'hidden' },
+    { path: 'Notes/b 2.md', text: '---\ntags: work\ncreated: 2024-01-02\n---\nbody #idea' },
+    { path: '__MACOSX/Notes/._b.md', text: '' },
+  ], 99);
+  assert.deepEqual(got.map((p) => p.title), ['b 2', 'Ten']);
+  assert.deepEqual(got[0].tags, ['work', 'idea']);
+  assert.equal(got[0].created_at, Date.parse('2024-01-02'));
+  assert.equal(got[1].created_at, 5); assert.equal(got[1].updated_at, 5);
+  console.log('✓ files dropped on a notebook');
+}

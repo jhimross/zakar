@@ -1,9 +1,10 @@
 // Browser side of import: read files (picker, folder, .zip, drag & drop) and write the plan to the local DB.
 import JSZip from 'jszip';
 import { db } from '../data/db';
-import { bySort, COLORS, keyBetween, keysAfter, saveRows, sidebarSiblings, uid } from '../data/actions';
+import { bySort, COLORS, keyBetween, keysAfter, primarySection, saveRows, sectionPages, sidebarSiblings, uid } from '../data/actions';
 import type { Notebook, Page, Section } from '../../shared/schema';
-import type { ExistingNotebook, ImportPlan, PlanPage, SourceFile } from './plan';
+import { dropPages, type ExistingNotebook, type ImportPlan, type PlanPage, type SourceFile } from './plan';
+import { captureDrop, type DroppedItems } from './drop';
 
 const TEXT = /\.(md|markdown|mdown)$/i;
 
@@ -29,9 +30,10 @@ export async function readFileList(list: FileList | File[]): Promise<SourceFile[
 }
 
 /** Drag & drop, including whole folders. */
-export async function readDataTransfer(dt: DataTransfer): Promise<SourceFile[]> {
-  const entries = Array.from(dt.items).map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
-  if (!entries.length) return readFileList(dt.files);
+export const readDataTransfer = (dt: DataTransfer) => readDropped(captureDrop(dt));
+
+export async function readDropped({ entries, files: plain }: DroppedItems): Promise<SourceFile[]> {
+  if (!entries.length) return readFileList(plain);
   const files: File[] = [];
   const paths = new Map<File, string>();
   const walk = async (entry: FileSystemEntry, prefix: string): Promise<void> => {
@@ -54,6 +56,21 @@ export async function readDataTransfer(dt: DataTransfer): Promise<SourceFile[]> 
     else out.push({ path: paths.get(f)!, text: TEXT.test(f.name) ? await f.text() : '', lastModified: f.lastModified });
   }
   return out;
+}
+
+/** Files dropped on a notebook: every Markdown file becomes a page at the end of its list. */
+export async function importIntoNotebook(notebookId: string, dropped: DroppedItems): Promise<Page[]> {
+  const notes = dropPages(await readDropped(dropped));
+  if (!notes.length) return [];
+  const section = await primarySection(notebookId);
+  const roots = (await sectionPages(section.id)).filter((p) => !p.parent_id);
+  const keys = keysAfter(roots.at(-1)?.sort_key, notes.length);
+  const pages: Page[] = notes.map((n, i) => ({
+    id: uid(), section_id: section.id, parent_id: null, title: n.title, content: n.content, tags: n.tags,
+    favorite: 0, purged: 0, sort_key: keys[i], created_at: n.created_at, updated_at: n.updated_at, deleted_at: null, _seq: 0,
+  }));
+  await saveRows('pages', pages, { touch: false });
+  return pages;
 }
 
 export async function existingStructure(): Promise<ExistingNotebook[]> {

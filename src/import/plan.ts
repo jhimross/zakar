@@ -39,6 +39,7 @@ export interface PlanOptions {
 const MD = /\.(md|markdown|mdown)$/i;
 const norm = (p: string) => p.replace(/\\/g, '/').replace(/^\.?\/+/, '').replace(/\/+/g, '/');
 const lc = (s: string) => s.trim().toLowerCase();
+const hiddenPath = (p: string) => p.split('/').some((seg) => seg.startsWith('.') || seg === '__MACOSX' || seg === 'node_modules');
 
 export function commonRoot(paths: string[]): string | null {
   const parts = paths.map((p) => norm(p).split('/'));
@@ -54,7 +55,7 @@ export function buildPlan(files: SourceFile[], existing: ExistingNotebook[], opt
   const md: SourceFile[] = [];
   for (const f of files) {
     const p = norm(f.path);
-    if (p.split('/').some((seg) => seg.startsWith('.') || seg === '__MACOSX' || seg === 'node_modules')) continue;
+    if (hiddenPath(p)) continue;
     if (!MD.test(p)) { skipped.push(p); continue; }
     md.push({ ...f, path: p });
   }
@@ -141,4 +142,18 @@ export function buildPlan(files: SourceFile[], existing: ExistingNotebook[], opt
   notebooks.forEach((n) => { n.sections.sort((a, b) => (a.name === 'General' ? -1 : b.name === 'General' ? 1 : a.name.localeCompare(b.name))); n.sections.forEach((s) => sortPages(s.pages)); });
 
   return { notebooks, pageCount, duplicateCount, skipped, warnings, hasCommonRoot: root !== null };
+}
+
+export interface DropPage { title: string; content: string; tags: string[]; created_at: number; updated_at: number }
+
+/** Files dropped onto a notebook: Markdown files only, flattened, in name order. */
+export function dropPages(files: SourceFile[], now = Date.now()): DropPage[] {
+  return files
+    .map((f) => ({ ...f, path: norm(f.path) }))
+    .filter((f) => MD.test(f.path) && !hiddenPath(f.path))
+    .sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }))
+    .map((f) => {
+      const n = parseNote(f.text, f.path, f.lastModified);
+      return { title: n.title, content: n.body, tags: n.tags, created_at: n.created ?? now, updated_at: n.updated ?? n.created ?? now };
+    });
 }
